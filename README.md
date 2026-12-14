@@ -12,7 +12,19 @@
 
 ## 적용 방법
 
-[GS-Mikami-KO.xdelta](dist/GS-Mikami-KO.xdelta)는 단일 BIN용이다. 일본판 CHD를 가진 경우 다음 명령을 저장소 루트에서 실행한다. 빈 작업 경로에서 시작하고 원본은 별도로 보관한다. macOS에서는 Homebrew의 rom-tools와 xdelta가 필요하다.
+[최신 릴리즈](https://github.com/hada0127/gs-mikami-kor/releases/latest)에서 `GS-Mikami-KO.xdelta`와 `ko.cue`를 받는다. 패치 대상은 아래 해시와 일치하는 일본판 단일 BIN이다. CHD는 먼저 단일 BIN으로 풀어야 한다.
+
+이미 `jp.bin`이 있다면 같은 폴더에서 다음 명령을 실행한다.
+
+```sh
+xdelta3 -d -s jp.bin GS-Mikami-KO.xdelta ko.bin
+```
+
+결과 파일 `ko.bin`과 릴리즈의 `ko.cue`를 같은 폴더에 두고 `ko.cue`를 실행한다. 파일명은 CUE 첫 줄과 대소문자까지 일치해야 한다.
+
+### CHD에서 시작해 다시 CHD로 만드는 방법
+
+저장소에 포함된 [패치](dist/GS-Mikami-KO.xdelta)를 사용할 때는 다음 명령을 저장소 루트에서 실행한다. 빈 작업 경로에서 시작하고 원본은 별도로 보관한다. macOS에서는 Homebrew의 rom-tools와 xdelta가 필요하다.
 
 ```sh
 chdman extractcd -i 'GS (Ghost Sweeper) Mikami (Japan).chd' -o jp.cue -ob jp.bin
