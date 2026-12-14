@@ -8,6 +8,8 @@
 | 카드 전투 | 사건 제목 | 보너스 모드 |
 | ![카드 전투](docs/cards.png) | ![사건 제목](docs/chapter.png) | ![보너스](docs/bonus.png) |
 
+![캐릭터 위 타이틀](docs/character-title.png)
+
 ## 적용 방법
 
 [GS-Mikami-KO.xdelta](dist/GS-Mikami-KO.xdelta)는 단일 BIN용이다. 일본판 CHD를 가진 경우 다음 명령을 저장소 루트에서 실행한다. 빈 작업 경로에서 시작하고 원본은 별도로 보관한다. macOS에서는 Homebrew의 rom-tools와 xdelta가 필요하다.
@@ -27,8 +29,8 @@ chdman verify -i GS-Mikami-KO.chd
 |---|---|
 | 원본 CHD | `c4b3db085972da6b94d0813ec41e4b4f05ec0a07826282dbb62cef3d24c1ce81` |
 | jp.bin | `c20095aa0dd7a9db0c629eb6738702f7c09949979e4afd1bc2c21aeeae992d5f` |
-| xdelta 패치 | `ab2258a3f8ebdd3c35ad52ce9499cc0b88eeb967d2af4076005a599b40cfc7fe` |
-| ko.bin | `5608c019a4062dd47e4a64f68dd51c2626c9024aba3eaf5b0531cf1dfe9bf4c7` |
+| xdelta 패치 | `9a9accc85d7af9432fc52d8437186bcf7ef0b592fb7a6afa00bfeee8d38746dc` |
+| ko.bin | `cba37d9526882c5dba0b0f9df80c85700f6ec9900e86929109e84d7b0b998dc7` |
 
 ## 작업 범위
 

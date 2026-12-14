@@ -627,16 +627,31 @@ def intro_logo(data):
     )
     a = tiles.reshape(4, 4, 2, 16, 16).transpose(1, 3, 0, 2, 4).reshape(64, 128)
     a[:18] = 0
-    a[18:, 42:] = 0
+    # The S tip reaches column 43. The old kanji underline curls back
+    # under it at (35, 50), outside the main lettering rectangle.
+    a[18:, 44:] = 0
+    a[48:, 35:] = 0
     a[6:13, 2:50] = label("고스트스위퍼", 7, 8) * 4
-    text = np.repeat(label("미카미", 14, 16), 2, axis=0)
-    for y, row in enumerate(text):
-        x = 44 + (27 - y) // 4
-        for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 1)):
-            a[20 + y + dy, x + dx : x + dx + 48][row != 0] = 2
-    for y, row in enumerate(text):
-        x = 44 + (27 - y) // 4
-        a[20 + y, x : x + 48][row != 0] = 1
+
+    # Hand-letter 미카미 at the same cap height and slant as the GS sprite.
+    ink = np.zeros_like(a, dtype=bool)
+    for y in range(19, 49):
+        for n in range(3):
+            x = (40, 59, 79)[n] + (49 - y) // 4
+            ink[y, x + 13 : x + 16] = True
+            if 20 <= y < 48:
+                ink[y, x + 7 : x + 10] = True
+                if n != 1:
+                    ink[y, x : x + 3] = True
+                if y < 24 or (30 <= y < 34 if n == 1 else y >= 44):
+                    ink[y, x : x + 10] = True
+            if n == 1 and 32 <= y < 36:
+                ink[y, x + 16 : x + 18] = True
+    for dx in (-1, 0, 1):
+        for dy in (-1, 0, 1):
+            a[np.roll(ink, (dy, dx), (0, 1))] = 2
+    a[ink] = 1
+    a[ink & ~np.roll(ink, 1, axis=0)] = 3
     tiles = a.reshape(4, 16, 4, 2, 16).transpose(2, 0, 3, 1, 4).reshape(-1, 16, 16)
     insert(data, pos, planes(tiles, 16), 128)
 
