@@ -1,0 +1,10 @@
+.work/
+__pycache__/
+*.bin
+*.cue
+*.chd
+*.pce
+
+.ruff_cache/
+.venv/
+.work-qa/
