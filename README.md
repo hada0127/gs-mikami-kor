@@ -29,8 +29,8 @@ chdman verify -i GS-Mikami-KO.chd
 |---|---|
 | 원본 CHD | `c4b3db085972da6b94d0813ec41e4b4f05ec0a07826282dbb62cef3d24c1ce81` |
 | jp.bin | `c20095aa0dd7a9db0c629eb6738702f7c09949979e4afd1bc2c21aeeae992d5f` |
-| xdelta 패치 | `9a9accc85d7af9432fc52d8437186bcf7ef0b592fb7a6afa00bfeee8d38746dc` |
-| ko.bin | `cba37d9526882c5dba0b0f9df80c85700f6ec9900e86929109e84d7b0b998dc7` |
+| xdelta 패치 | `ea278fc35703c6f94c90fe43da5bd10c0e686bcc126472720dce92d2010a73b5` |
+| ko.bin | `9de731b4b30f6a899dac25a708d313eca28f0bdb719a38d508af3372ada92f42` |
 
 ## 작업 범위
 

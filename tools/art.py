@@ -445,8 +445,17 @@ def battle_cards(data):
         a[5:43, 6:27] = 2
         for y, c in zip((7, 26), name):
             mask = label(c, 14, 16).astype(bool)
-            a[y + 1 : y + 15, 9:25][mask] = 3
-            a[y : y + 14, 8:24][mask] = 1
+            # Only soften diagonal steps. A full offset shadow fills the
+            # single-pixel gaps in Hangul. Palette 4 is the lighter gray.
+            glyph = a[y : y + 14, 8:24]
+            tl, tr = mask[:-1, :-1], mask[:-1, 1:]
+            bl, br = mask[1:, :-1], mask[1:, 1:]
+            diagonal = (tl == br) & (tr == bl) & (tl != tr)
+            glyph[:-1, :-1][diagonal] = 4
+            glyph[:-1, 1:][diagonal] = 4
+            glyph[1:, :-1][diagonal] = 4
+            glyph[1:, 1:][diagonal] = 4
+            glyph[mask] = 1
         tiles[8 * i : 8 * i + 6] = (
             a.reshape(3, 16, 2, 16).transpose(0, 2, 1, 3).reshape(6, 16, 16)
         )
