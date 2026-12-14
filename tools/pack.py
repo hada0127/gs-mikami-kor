@@ -100,7 +100,7 @@ def scripts(orig, data):
     rows = list(scan(orig))
     ko = translations()
     strings = {jp: ko[k] for k, _, _, jp, _ in rows if k in ko}
-    assert len(ko) == len(strings) == 855
+    assert len(ko) == len(strings) == 858
     g = bdf.load(ROOT / "font/Galmuri11.bdf")
     font = {c: glyph(g[ord(c)]) for c in set("".join(ko.values()))}
     next_sector = 18463
@@ -131,6 +131,14 @@ def scripts(orig, data):
         for m in re.finditer(re.escape(desc), orig):
             data[m.start() : m.end()] = new
         next_sector += sectors
+    # The case selection is embedded in code at $8000, loaded as four sectors.
+    base = 0x3BC000
+    group = [r for r in rows if r[0] in (0x3BC770, 0x3BC792, 0x3BC7B4)]
+    bank = data[base : base + 8192]
+    size, _ = link(bank, base, group, strings, font, 0x1DA7)
+    assert size <= 8192
+    data[base : base + 8192] = bank
+    active.update(r[0] for r in group)
     base = 0x3AF800
     group = [r for r in rows if r[0] in (0x3B129A, 0x3B12BC)]
     bank = data[base : base + 8192]

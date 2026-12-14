@@ -21,9 +21,11 @@ def read_track(path):
 
 
 def scan(data):
-    # FF15 selects a speaker. A color command may follow. Save prompts
+    # FF15 selects a speaker. A color command may follow. Case intros, save prompts,
     # and the alternate Nightmare entrance start directly with FF16.
-    starts = {0x3B129A: 0x3B129A, 0x3B12BC: 0x3B12BC, 0xBC93CE: 0xBC93CE}
+    starts = {
+        k: k for k in (0x3B129A, 0x3B12BC, 0xBC93CE, 0x3BC770, 0x3BC792, 0x3BC7B4)
+    }
     for m in re.finditer(
         rb"\xff\x15[\x00-\x03].(?:\xff\x03)?(?=\xff\x16|[\x81-\x9f\xe0-\xea])",
         data,

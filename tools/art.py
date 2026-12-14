@@ -152,6 +152,33 @@ def logo(data):
 
 def graphics(data):
     opening(data)
+    intro_logo(data)
+    reports(data)
+    tarot(data)
+    bonus(data)
+    hearts(data)
+    for pos, pattern in [
+        (0x1EE860, 0x1EEA30),
+        (0x15A8758, 0x15A888A),
+        (0x15F4020, 0x15F4152),
+        (0x20F1020, 0x20F1152),
+    ]:
+        backgrounds(data, pattern, [pos], storefronts)
+    for pos, pattern in (
+        (0x188A0E0, 0x188A24A),
+        (0x188B9A4, 0x188BB4E),
+        (0x218C0E0, 0x218C28A),
+    ):
+        backgrounds(data, pattern, [pos], bath)
+    accounts(data, False)
+    accounts(data, True)
+    backgrounds(data, 0x13DA9EA, [0x13DA860], sale)
+    backgrounds(
+        data, 0x18F8800, [0x1900E32, 0x19013D2, 0x1901994, 0x1901F66, 0x190212A], city
+    )
+    bubble(data, 0x1CD29E, "완쾌")
+    bubble(data, 0x1CD89E, "회복", 32)
+    bubble(data, 0x1CDE9E, "피해", 32)
     battle_cards(data)
     signs(data)
     warnings(data)
@@ -170,8 +197,8 @@ def graphics(data):
                 (16, 6, "이어서"),
                 (22, 3, "파일"),
                 (32, 7, "계속하기"),
-                (40, 8, "다시 힘내자"),
-                (48, 8, "그만하기"),
+                (40, 6, "다시 도전"),
+                (46, 6, "그만하기"),
             ],
         )
     for p in (0xA22B, 0xAA2B):
@@ -220,8 +247,12 @@ def roster(data):
     names = (
         "미카미 요코시마 오키누 에미 삼인조 타이거 카오스 마리아 집주인 "
         "나이트메어 메두사 마네킹 빅이터 소룡희 테레사 메이코 "
-        "초등학생·미카미 중학생·미카미 고등학생·미카미 수영복·미카미"
+        "초등학생·미카미 중학생·미카미 고등학생·미카미 하이퍼·미카미"
     ).split()
+    battle_names(
+        data,
+        names + ["미카미", "요코시마", "가짜 미카미", "가짜 요코시마", "가짜 오키누"],
+    )
     for i, name in enumerate(names):
         a = np.full((16, 96), 7, np.uint8)
         txt = label(name, 11, 12)
@@ -550,3 +581,400 @@ def opening(data):
         line[:, left : left + text.shape[1]] = text * color
         sprites[ptr : ptr + n] = line.reshape(16, n, 16).transpose(1, 0, 2)
     insert(data, 0x155B6, planes(sprites, 16), 128)
+
+
+def battle_names(data, names):
+    for i, name in enumerate(names):
+        pos = 0x200400 + 0xE000 * i
+        for delta in (0x600, 0xE00):
+            bubble(data, pos + delta, name.replace("·", "") + " 승리")
+        raw = data[pos : pos + 1536]
+        bits = np.unpackbits(
+            np.frombuffer(raw, np.uint8).reshape(-1, 4, 16, 2)[:, :, :, ::-1], axis=3
+        )
+        tiles = (
+            (bits * (1 << np.arange(4))[None, :, None, None])
+            .sum(axis=1)
+            .astype(np.uint8)
+        )
+        a = tiles.reshape(3, 2, 2, 16, 16).transpose(1, 3, 0, 2, 4).reshape(32, 96)
+        yy, xx = np.indices(a.shape)
+        mask = (a == 15) | (a == 2)
+        a[mask] = np.where((yy + xx) % 2, 5, 0)[mask]
+        for y, x, c, color in [(2, 48, name, 15), (18, 16, "체", 2), (18, 56, "영", 2)]:
+            txt = label(c, 11, 12)
+            left = x - txt.shape[1] // 2
+            a[y : y + 11, left : left + txt.shape[1]][txt > 0] = color
+        tiles = a.reshape(2, 16, 3, 2, 16).transpose(2, 0, 3, 1, 4).reshape(-1, 16, 16)
+        data[pos : pos + 1536] = planes(tiles, 16)
+
+
+def intro_logo(data):
+    # At $81c2 ten 15-byte sprite fields are followed by the next descriptor.
+    # Reading its $0c,$19 header as an eleventh pointer writes to $1910
+    # (the mirrored CD port) and stalls the following menu load.
+    assert data[0xD1C2:0xD1C4] == bytes([11, 15]) and data[0xD272:0xD274] == bytes(
+        [12, 25]
+    )
+    data[0xD1C2] = 10
+    pos = 0x5DF92
+    raw, _ = unpack(data, pos, 128)
+    bits = np.unpackbits(
+        np.frombuffer(raw, np.uint8).reshape(-1, 4, 16, 2)[:, :, :, ::-1], axis=3
+    )
+    tiles = (
+        (bits * (1 << np.arange(4))[None, :, None, None]).sum(axis=1).astype(np.uint8)
+    )
+    a = tiles.reshape(4, 4, 2, 16, 16).transpose(1, 3, 0, 2, 4).reshape(64, 128)
+    a[:18] = 0
+    a[18:, 42:] = 0
+    a[6:13, 2:50] = label("고스트스위퍼", 7, 8) * 4
+    text = np.repeat(label("미카미", 14, 16), 2, axis=0)
+    for y, row in enumerate(text):
+        x = 44 + (27 - y) // 4
+        for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+            a[20 + y + dy, x + dx : x + dx + 48][row != 0] = 2
+    for y, row in enumerate(text):
+        x = 44 + (27 - y) // 4
+        a[20 + y, x : x + 48][row != 0] = 1
+    tiles = a.reshape(4, 16, 4, 2, 16).transpose(2, 0, 3, 1, 4).reshape(-1, 16, 16)
+    insert(data, pos, planes(tiles, 16), 128)
+
+
+def bubble(data, pos, text, left=6):
+    # Three 32x32 sprites. The damage number occupies the first sprite.
+    raw = data[pos : pos + 1536]
+    bits = np.unpackbits(
+        np.frombuffer(raw, np.uint8).reshape(-1, 4, 16, 2)[:, :, :, ::-1], axis=3
+    )
+    a = (bits * (1 << np.arange(4))[None, :, None, None]).sum(axis=1).astype(np.uint8)
+    a = a.reshape(3, 2, 2, 16, 16).transpose(1, 3, 0, 2, 4).reshape(32, 96)
+    a[8:24, 6:90] = 2
+    step = min(12, (90 - left) // len(text))
+    mask = label(text, 11 if step >= 11 else 7, step)
+    x = (left + 90 - mask.shape[1]) // 2
+    y = (32 - mask.shape[0]) // 2
+    a[y : y + mask.shape[0], x : x + mask.shape[1]][mask > 0] = 1
+    tiles = a.reshape(2, 16, 3, 2, 16).transpose(2, 0, 3, 1, 4).reshape(-1, 16, 16)
+    data[pos : pos + 1536] = planes(tiles, 16)
+
+
+def reports(data):
+    # Each index selects a 32x32 sprite. All three reports share 21 slots.
+    titles = [" 사건1 꿈속으로!", " 사건2 미카미가둘", " 사건3 사상최대의결전!"]
+    chars = list(dict.fromkeys("".join(titles)))
+    assert len(chars) == 21
+    for off, title in zip([0x3BC88A, 0x3BC8F0, 0x3BC977], titles):
+        assert data[off - 2 : off] == b"\x80\x34"
+        data[off : off + len(title)] = bytes(64 + 8 * chars.index(c) for c in title)
+    sheets = []
+    for c in chars:
+        a = np.zeros((32, 32), np.uint8)
+        mask = np.pad(label(c, 14, 16)[np.arange(22) * 14 // 22], ((0, 0), (4, 4))) > 0
+        for x, y in ((0, 1), (2, 1), (1, 0), (1, 2)):
+            a[2 + y : 24 + y, 1 + x : 25 + x][mask] = 1
+        a[3:25, 2:26][mask] = 2
+        sheets.append(a.reshape(2, 16, 2, 16).transpose(0, 2, 1, 3).reshape(-1, 16, 16))
+    insert(data, 0x3DF3B2, planes(np.vstack(sheets), 16), 128)
+
+
+def backgrounds(data, pattern, positions, edit):
+    raw, _ = unpack(data, pattern, 32)
+    bits = np.unpackbits(np.frombuffer(raw, np.uint8).reshape(-1, 4, 8, 1), axis=3)
+    tiles = (
+        (bits * (1 << np.arange(4))[None, :, None, None]).sum(axis=1).astype(np.uint8)
+    )
+    targets = {}
+    for pos in positions:
+        w, h = data[pos : pos + 2]
+        ids = []
+        p = pos + 2
+        while len(ids) < w * (h & 127):
+            hi, n = data[p : p + 2]
+            p += 2
+            n = n or 256
+            ids.extend((hi & 15) * 256 + k for k in data[p : p + n])
+            p += n
+        a = tiles[ids].reshape(-1, w, 8, 8).transpose(0, 2, 1, 3).reshape(-1, w * 8)
+        edit(a, pos)
+        for k, t in zip(
+            ids, a.reshape(-1, 8, w, 8).transpose(0, 2, 1, 3).reshape(-1, 8, 8)
+        ):
+            targets.setdefault(k, []).append(t)
+    for k, group in targets.items():
+        assert all(np.array_equal(t, group[0]) for t in group), (hex(pattern), k)
+        tiles[k] = group[0]
+    insert(data, pattern, planes(tiles, 8), 32)
+
+
+def accounts(data, ending):
+    # The seal is plane 2. Only replace the overlaid type, keeping the scroll,
+    # palette and the spaces used by the amount sprites.
+    if ending:
+        pattern = 0x23B8AA6
+        positions = [0x23BAA9C, 0x23BAF64]
+        headings = [
+            (16, 2, "경비 정산서"),
+            (40, 3, "수입"),
+            (160, 6, "지출"),
+            (288, 7, "합계"),
+        ]
+        labels = [
+            (y, f"사건 {n + 1}")
+            for base in (56, 176)
+            for n, y in enumerate(range(base, base + 96, 32))
+        ]
+    else:
+        pattern = 0x54B040
+        positions = [0x54D1A8, 0x54D664]
+        headings = [
+            (24, 2, "경비 정산서"),
+            (40, 3, "수입"),
+            (120, 6, "지출"),
+            (296, 7, "합계"),
+        ]
+        labels = list(
+            zip(
+                (56, 88, 136, 168, 200, 232, 264),
+                [
+                    "의뢰비",
+                    "추가 퇴마비",
+                    "필요 경비",
+                    "아이템 구입비",
+                    "사례금",
+                    "요코시마 급여",
+                    "오키누 일당",
+                ],
+            )
+        )
+    raw, _ = unpack(data, pattern, 32)
+    bits = np.unpackbits(np.frombuffer(raw, np.uint8).reshape(-1, 4, 8, 1), axis=3)
+    tiles = (
+        (bits * (1 << np.arange(4))[None, :, None, None]).sum(axis=1).astype(np.uint8)
+    )
+    frames = []
+    for pos in positions:
+        p = pos + 2
+        ids = []
+        while len(ids) < 32 * (data[pos + 1] & 127):
+            hi, n = data[p : p + 2]
+            n = n or 256
+            ids.extend(hi * 256 + k for k in data[p + 2 : p + 2 + n])
+            p += 2 + n
+        frames.append(
+            tiles[ids].reshape(-1, 32, 8, 8).transpose(0, 2, 1, 3).reshape(-1, 256)
+        )
+    a = np.vstack(frames)
+    a[(a > 1) & (a != 4)] = 1
+
+    def stamp(x, y, text, color):
+        m = label(text, 11, 12)
+        a[y + 2 : y + 13, x : x + m.shape[1]][m > 0] = color
+
+    for y, color, text in headings:
+        stamp(92 if color == 2 else 26, y, text, color)
+    for y, text in labels:
+        stamp(40, y, text, 5)
+        stamp(218, y + 16, "엔", 5)
+    stamp(218, headings[-1][0] + 16, "엔", 5)
+    target = a.reshape(-1, 8, 32, 8).transpose(0, 2, 1, 3).reshape(-1, 8, 8)
+    unique, idx = np.unique(target, axis=0, return_inverse=True)
+    assert len(unique) <= len(tiles), (len(unique), len(tiles))
+    # Keep the header in the first tile page and order the rest by last
+    # use. This fits the original high-byte run budget of both screens.
+    first = np.argsort(np.unique(idx, return_index=True)[1])[: 224 if ending else 128]
+    last = np.argsort(np.unique(idx[::-1], return_index=True)[1])[::-1]
+    order = np.concatenate([first, last[~np.isin(last, first)]])
+    ids = np.argsort(order)[idx]
+    arranged = unique[order]
+    for start, end, pos, stop in [
+        (0, 1024, positions[0], positions[1]),
+        (1024, len(ids), positions[1], p),
+    ]:
+        j = pos + 2
+        while start < end:
+            hi = int(ids[start]) >> 8
+            n = 1
+            while n < 255 and start + n < end and int(ids[start + n]) >> 8 == hi:
+                n += 1
+            assert j + 2 + n <= stop, (hex(pos), j + 2 + n - stop)
+            data[j : j + 2 + n] = (
+                bytes([hi, n]) + ids[start : start + n].astype(np.uint8).tobytes()
+            )
+            start += n
+            j += n + 2
+    insert(data, pattern, planes(arranged, 8).ljust(len(raw), b"\0"), 32)
+
+
+def sale(a, pos):
+    mark = label("세일", 7, 8)
+    for j in range(16):
+        x = 127 + j
+        top = 14 - j // 2
+        a[top - 1 : 22, x] = 2
+        a[top : top + 7, x][mark[:, j] > 0] = 7
+    for x in range(86, 145):
+        top = max(89, 103 - (x - 86) // 3)
+        a[top:119, x] = 6
+    a[102:113, 104:140][label("반값!", 11, 12) > 0] = 3
+
+
+def city(a, pos):
+    if pos == 0x1900E32:
+        a[108:115, 102:115] = 12
+        a[109:114, 102:115][label("중립", 7, 8)[[0, 2, 3, 4, 6], 1:14] > 0] = 6
+        for y, s in [(124, "떨이"), (131, "판매")]:
+            a[y : y + 7, 120:136] = 12
+            a[y : y + 7, 120:136][label(s, 7, 8) > 0] = 8
+
+
+def tarot(data):
+    # Lettering is on the same plane as the figures. Keep overlapping feet
+    # and props in the centre of the plaques.
+    cards = [
+        (0x3BE060, 0x3BE224, 8, ["정", "의"], 44, 61),
+        (0x3BF8DE, 0x3BFA60, 9, ["매달린", "사람"], 45, 59),
+        (0x3C122A, 0x3C13C6, 7, ["별"], 0, 0),
+        (0x3C2DDA, 0x3C2F72, 3, ["여제"], 0, 0),
+        (0x3C44C6, 0x3C4652, 5, ["악", "마"], 38, 49),
+        (0x3C619C, 0x3C6324, 5, ["은둔자"], 0, 0),
+    ]
+    for layout, pattern, bg, words, l, r in cards:
+
+        def plaque(a, pos, bg=bg, l=l, r=r, words=words):
+            slots = [(9, 87)] if not r else [(9, l), (r, 87)]
+            for word, (start, end) in zip(words, slots):
+                a[170:188, start:end] = bg
+                m = label(word, 11, 12)
+                x = (start + end - m.shape[1]) // 2
+                a[173:184, x : x + m.shape[1]][m > 0] = 1
+
+        backgrounds(data, pattern, [layout], plaque)
+
+
+def bath(a, pos):
+    # The entrance has separate palettes before/after the customers walk in.
+    empty = pos == 0x188A0E0
+    left, right, ink = (7, 11, 12) if empty else (3, 13, 15)
+    a[40:55, 46:66] = left
+    a[55:66, 46:54] = left
+    a[55:58, 54:58] = left
+    a[40:54, 111 if empty else 121 : 133] = right
+    if empty:
+        a[54:62, 120:132] = right
+    else:
+        a[54:62, 122:131] = right
+    a[40:54, 48:64][label("남", 14, 16) > 0] = ink
+    a[41:52, 120:132][label("여", 11, 12) > 0] = ink
+
+
+def bonus(data):
+    # Each choice uses a different palette entry so the game can highlight it.
+    for layout, pattern, heading, items, colors in [
+        (
+            0x240C860,
+            0x240CC6C,
+            "보너스 모드",
+            ["시나리오 예고편", "보너스 그림 보기", "다른 버전 비교하기"],
+            [6, 2, 3],
+        ),
+        (
+            0x240DF5E,
+            0x240E36A,
+            "시나리오 예고편",
+            ["사건 1 예고편", "사건 2 예고편", "사건 3 예고편"],
+            [6, 3, 2],
+        ),
+    ]:
+        a = np.ones((256, 256), np.uint8)
+        a[240:] = 0
+        mark = label("GS 미카미", 14, 16)
+        for n, y in enumerate((0, 40, 88, 136, 184, 212)):
+            for x in range(-48 if n % 2 else 0, 256, 96):
+                left, right = max(0, x), min(256, x + 96)
+                m = mark[:, left - x : right - x] > 0
+                a[y + 5 : y + 19, left:right][m] = 4
+                a[y + 4 : y + 18, left:right][m] = 5
+        for y, text, color in zip((24, 64, 112, 160), [heading] + items, [7] + colors):
+            m = label(text, 14, 16)
+            x = (256 - m.shape[1]) // 2
+            a[y : y + 16] = 1
+            a[y + 1 : y + 15, x : x + m.shape[1]][m > 0] = color
+            if y != 24:
+                a[y + 7 : y + 10, 24:27] = 7
+        write_panel(data, layout, pattern, a)
+
+
+def write_panel(data, layout, pattern, a):
+    h, w = a.shape
+    tiles = a.reshape(h // 8, 8, w // 8, 8).transpose(0, 2, 1, 3).reshape(-1, 8, 8)
+    unique, idx = np.unique(tiles, axis=0, return_inverse=True)
+    raw, _ = unpack(data, pattern, 32)
+    assert len(unique) <= min(256, len(raw) // 32), len(unique)
+    pos = layout + 2
+    for i in range(0, len(idx), 255):
+        ids = idx[i : i + 255]
+        data[pos : pos + len(ids) + 2] = (
+            bytes([0, len(ids)]) + ids.astype(np.uint8).tobytes()
+        )
+        pos += len(ids) + 2
+    assert pos == pattern
+    insert(data, pattern, planes(unique, 8).ljust(len(raw), b"\0"), 32)
+
+
+def hearts(data):
+    a = np.ones((120, 160), np.uint8)
+    heart = np.array(
+        [
+            [0, 1, 1, 0, 0, 1, 1, 0],
+            [1] * 8,
+            [1] * 8,
+            [0, 1, 1, 1, 1, 1, 1, 0],
+            [0, 0, 1, 1, 1, 1, 0, 0],
+            [0, 0, 0, 1, 1, 0, 0, 0],
+        ],
+        bool,
+    )
+    for y in range(0, 120, 12):
+        for x in range(0, 160, 16):
+            left = x + (8 if y % 24 else 0)
+            a[y + 3 : y + 9, left : left + 8][heart] = 5
+    for x, y, text in [(10, 14, "사랑"), (54, 64, "평화")]:
+        mask = np.zeros_like(a)
+        mask[y : y + 42, x : x + 96] = np.kron(label(text, 14, 16) > 0, np.ones((3, 3)))
+        for dy in range(-3, 5):
+            for dx in range(-3, 5):
+                a[np.roll(mask, (dy, dx), (0, 1)) > 0] = 2
+        a[np.roll(mask, (2, 2), (0, 1)) > 0] = 4
+        a[mask > 0] = 7
+    write_panel(data, 0xBE243C, 0xBE256E, a)
+
+
+def storefronts(a, pos):
+    if pos == 0x1EE860:
+        for x, y, bg, text in [(100, 32, 9, "남"), (166, 31, 11, "여")]:
+            a[y : y + 15, x : x + 22] = bg
+            a[y + 1 : y + 15, x + 3 : x + 19][label(text, 14, 16) > 0] = (
+                11 if text == "남" else 12
+            )
+        a[47:58, 102:111] = 9
+        a[46:54, 175:187] = 11
+    elif pos == 0x15A8758:
+        for x in range(1, 24):
+            a[17 - x // 2 : 39, x] = 2
+        for x in range(48, 93):
+            a[(x - 40) // 2 + 1 : 39 + (x - 48) // 3, x] = 2
+        for x, c in [(2, "무"), (49, "중"), (72, "무")]:
+            y = 14 if x < 60 else 25
+            for j in range(20):
+                top = y + (j // 3 if x > 40 else -j // 3)
+                a[top : top + 20, x + j] = 2
+                if 2 <= j < 18:
+                    a[top + 2 : top + 16, x + j][label(c, 14, 16)[:, j - 2] > 0] = 7
+        a[61:, 16:39] = 1
+        for y, c in [(62, "백"), (81, "화"), (101, "점")]:
+            a[y : y + 14, 19:35][label(c, 14, 16) > 0] = 13
+    else:
+        for x, ink in [(58, 9), (74, 11)]:
+            a[87:104, x : x + 12] = 4
+            a[90:101, x : x + 12][label("탕", 11, 12) > 0] = ink

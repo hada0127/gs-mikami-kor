@@ -1,8 +1,12 @@
 # GS 미카미 한글 패치 · PC 엔진 Super CD-ROM²
 
-**테스트판** · 일본판 디스크에서 추출한 대사와 화면 문자를 한국어로 바꾼다. 일본어 음성과 음악은 그대로 유지한다. 원본 디스크와 시스템 카드 BIOS는 포함하지 않는다.
+일본판 디스크에서 추출한 대사와 화면 문자를 한국어로 바꾼다. 일본어 음성과 음악은 그대로 유지한다. 원본 디스크와 시스템 카드 BIOS는 포함하지 않는다.
 
-![패치에서 복원한 타이틀 로고](docs/title.png)
+| 시작 메뉴 | 의뢰 소개 | 본편 대사 |
+|---|---|---|
+| ![시작 메뉴](docs/menu.png) | ![의뢰 소개](docs/order-0.png) | ![대사](docs/scene-0-0-4.png) |
+| 카드 전투 | 사건 제목 | 보너스 모드 |
+| ![카드 전투](docs/cards.png) | ![사건 제목](docs/chapter.png) | ![보너스](docs/bonus.png) |
 
 ## 적용 방법
 
@@ -23,14 +27,15 @@ chdman verify -i GS-Mikami-KO.chd
 |---|---|
 | 원본 CHD | `c4b3db085972da6b94d0813ec41e4b4f05ec0a07826282dbb62cef3d24c1ce81` |
 | jp.bin | `c20095aa0dd7a9db0c629eb6738702f7c09949979e4afd1bc2c21aeeae992d5f` |
-| xdelta 패치 | `823b72ba99eb77ea055de0987ae6426f4c441a64a61cdc4e4416b49e7f31c3e0` |
-| ko.bin | `69143d03376a136ea50340249e97a3788d36ecbc92d9593b14754d0f505882c0` |
+| xdelta 패치 | `ab2258a3f8ebdd3c35ad52ce9499cc0b88eeb967d2af4076005a599b40cfc7fe` |
+| ko.bin | `5608c019a4062dd47e4a64f68dd51c2626c9024aba3eaf5b0531cf1dfe9bf4c7` |
 
 ## 작업 범위
 
-- [대사](text/ko.tsv)는 트랙 2의 사용자 데이터 오프셋을 기준으로 관리한다. 검색된 1,109개 위치에서 중복을 제외한 855개 문자열에 번역을 연결했다. 로드 정보로 확인한 43개 장면과 저장 질문 두 곳에 총 867건을 삽입했다. 이 중 서로 다른 문구는 846개다. 나머지 후보에는 중복과 잘린 조각이 있다.
+- [대사](text/ko.tsv)는 트랙 2의 사용자 데이터 오프셋을 기준으로 관리한다. 검색된 1,112개 위치에서 중복을 제외한 858개 문자열에 번역을 연결했다. 로드 정보로 확인한 43개 장면 데이터와 의뢰 소개 세 곳, 저장 질문 두 곳에 총 870건을 삽입했다. 이 중 서로 다른 문구는 849개다. 나머지 후보에는 중복과 잘린 조각이 있다.
 - [한글 출력 루틴](tools/render.asm)은 장면마다 필요한 글꼴을 함께 읽어 한 줄에 최대 16자를 표시한다. 원래 대사 진입점과 화자 명령을 유지하고 번역 길이에 맞게 출력 속도 명령 위치를 조정한다.
-- [그래픽](tools/art.py)은 오프닝과 타이틀, 메뉴, 명령 버튼 42개, 캐릭터 선택, 전투 카드, 경고문, 배경 간판과 [엔딩 크레딧](text/credits.txt)을 수정했다. 일부 인명 독음은 추정했다.
+- [그래픽](tools/art.py)은 오프닝과 타이틀, 메뉴, 명령 버튼 42개, 캐릭터 선택, 전투 카드와 승패 표시, 경고문, 배경 간판, 정산서, 보너스 모드와 예고편 메뉴, [엔딩 크레딧](text/credits.txt)을 수정했다. 일부 인명 독음은 추정했다. 곡명과 상표, 컨트롤러 버튼명은 원래 표기를 유지했다.
+- Beetle PCE Fast에서 오프닝을 끝까지 본 뒤 RUN을 누르면 멈추는 현상을 일본판에서도 재현했다. 스프라이트 전송 횟수를 실제 항목 수인 10으로 수정해 다음 데이터까지 읽지 않도록 했다.
 
 ## 재빌드 및 검사
 
@@ -42,21 +47,28 @@ python3 -m venv .venv
 .venv/bin/python tools/chd.py 'GS (Ghost Sweeper) Mikami (Japan).chd' rebuilt.chd
 ```
 
-위의 패치 적용 과정에서 얻은 파일로 다음 검사를 실행할 수 있다. 마지막 명령의 세 번째 인수는 [Beetle PCE Fast](https://github.com/libretro/beetle-pce-fast-libretro/tree/2e08e70fdb558ad865b738d48ffab5b03c4716e7) 공유 라이브러리 경로다. macOS에서 해당 커밋을 `make SYSTEM_ZLIB=1 -j6`로 빌드했다.
+위의 패치 적용 과정에서 얻은 파일로 다음 검사를 실행할 수 있다. 마지막 두 명령에 쓰이는 dylib는 [Beetle PCE Fast](https://github.com/libretro/beetle-pce-fast-libretro/tree/2e08e70fdb558ad865b738d48ffab5b03c4716e7) 공유 라이브러리 경로다. macOS에서 해당 커밋을 `make SYSTEM_ZLIB=1 -j6`로 빌드했다.
 
 ```sh
 .venv/bin/python tools/script.py jp.bin
 .venv/bin/python tools/test_disc.py jp.bin ko.bin
 .venv/bin/python tools/test_render.py jp.bin ko.bin ./mednafen_pce_fast_libretro.dylib .work-qa
+.venv/bin/python tools/test_game.py ./mednafen_pce_fast_libretro.dylib GS-Mikami-KO.chd /path/to/syscard3.pce ko.bin .work-game
 ```
 
-- 번역 검색 결과는 `1109 855 missing []`, `unused []`였다.
-- 변경된 트랙 2의 235개 섹터에서 EDC/ECC가 일치했고 음원 트랙은 모두 원본과 동일했다. 패치 복원본과 소스 빌드의 BIN도 바이트 단위로 일치했다.
-- `Beetle PCE Fast 867 cases 0 pixel mismatches []`를 확인했다. 테스트용 HuCard에 패치된 코드와 장면을 넣고 각 문장의 종료 포인터 및 마지막 두 줄을 글꼴 기준 픽셀과 비교했다. 아래는 이 검사에서 얻은 화면이다.
+각 검사 출력 폴더는 새 경로로 지정한다. CD 검사는 일본판 Super System Card 3.0을 사용한다. 512바이트 헤더가 있으면 검사 도구가 임시 사본에서 제외한다.
 
-![첫 대사](docs/render-test.png) ![긴 대사의 마지막 두 줄](docs/dialogue.png)
+### 검사 결과
 
-**미검증 범위** — 정상 BIOS를 확보하지 못해 CD 부팅부터 엔딩까지 진행하지 못했다. 테스트에서는 BIOS 호출 일부를 대체했다. 실제 장면 로딩, 음성 동기화, 분기별 미번역 그래픽, 저장과 불러오기, 전투 및 엔딩의 화면 배치는 플레이 검증이 필요하다.
+- 번역 검색 결과는 `1112 858 missing []`, `unused []`였다.
+- 트랙 2에서 변경된 397개 섹터의 EDC/ECC가 일치했고 모든 음원 트랙은 원본과 동일했다. 패치 복원본, 소스 빌드, 최종 CHD에서 다시 추출한 BIN이 바이트 단위로 일치했다.
+- 글자 15,449개의 위치를 검사했다. 테스트용 HuCard에 패치된 코드와 장면을 넣어 문장 종료 포인터와 마지막 두 줄의 픽셀을 대조했다. 결과는 `Beetle PCE Fast 870 cases 0 pixel mismatches []`였다.
+- 최종 CHD로 오프닝 전체와 메뉴, 경고 세 종류, 의뢰 세 건, 대전, 승리와 패배, 1번 슬롯 저장과 불러오기를 확인했다. 본편 진입점 22곳과 지도 내 24개 장소, 필수 목적지 4곳을 검사해 CD에서 읽은 대사 데이터 43개가 모두 패치와 일치했다.
+- 마지막 장면부터 정산과 크레딧 12쪽, 최종 결산을 거쳐 숨겨진 보너스 메뉴와 예고편 선택까지 확인했다. 보너스 그림에서 ↑ ↓ ↑ → ← SELECT 순으로 입력한다.
+
+CD 검사에서 화면 113장을 캡처했다. 위와 아래는 그중 일부다. 장면 이동, 전투 체력, 경고 발생과 보너스 해제에 메모리 변경과 상태 복원을 이용했다. 모든 선택 조합을 처음부터 연속 플레이하거나 실기기에서 확인하지는 않았다.
+
+![성우진](docs/credits-03.png) ![최종 결산](docs/finish-83.png)
 
 ## 참고 자료
 

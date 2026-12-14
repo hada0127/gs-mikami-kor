@@ -26,8 +26,44 @@ rom[8192:16384] = b"".join(sector(i) for i in range(2, 6))
 rows = list(scan(source))
 ko = translations()
 strings = {s: ko[k] for k, _, _, s, _ in rows if k in ko}
+font = bdf.load(ROOT / "font/Galmuri11.bdf")
+
+
+def check_stream(bank, pos, end, msg):
+    # Validate every line, including text that later scrolls out of VRAM.
+    expected = iter("|".join(wrap(msg)))
+    count = 0
+    while pos < end:
+        token = bank[pos]
+        pos += 1
+        if token == 254:
+            continue
+        if token == 253:
+            pos += 1 + bank[pos]
+            continue
+        if token == 255:
+            if bank[pos] == 22:
+                pos += 2
+                continue
+            assert bank[pos] == 16 and next(expected) == "|"
+            pos += 1
+            continue
+        if token < 32:
+            offset = token * 256 + bank[pos]
+            pos += 1
+        else:
+            offset = (token + 224) * 16
+        bits = np.unpackbits(np.frombuffer(bank, np.uint8, 16, offset))
+        bitmap = np.hstack((bits[:88].reshape(11, 8), bits[88:121].reshape(11, 3)))
+        assert np.array_equal(bitmap, bdf.cell(font[ord(next(expected))], w=11, h=11))
+        count += 1
+    assert pos == end and next(expected, None) is None
+    return count
+
+
+checked = 0
 cases = []
-for num, ptr in enumerate(DESCRIPTORS + [None], 2):
+for num, ptr in enumerate(DESCRIPTORS + [0x3B0A46, None], 2):
     if ptr is None:
         begin = 0x3AF800
         dest = begin // 2048
@@ -45,8 +81,10 @@ for num, ptr in enumerate(DESCRIPTORS + [None], 2):
     for k, start, end, jp, _ in rows:
         if begin <= k < begin + size:
             advance = {b"\xff\x15": 2, b"\xff\x12": 3}[source[end : end + 2]]
+            checked += check_stream(bank, start - begin, end - begin, strings[jp])
             cases.append((num, start - begin, end - begin + advance, k, strings[jp]))
 d.close()
+print(checked, "glyph positions verified")
 
 
 def put(i, s):
@@ -178,7 +216,6 @@ p.write_bytes(rom)
 emu = Emu(Path(sys.argv[3]).resolve(), p, folder)
 emu.run(5)
 ram = emu.ram()
-font = bdf.load(ROOT / "font/Galmuri11.bdf")
 errors = []
 for num, offset, end, k, msg in cases:
     ram[0xFFD] = offset & 255
@@ -211,4 +248,4 @@ emu.close()
 print(
     "Beetle PCE Fast", len(cases), "cases", len(errors), "pixel mismatches", errors[:10]
 )
-assert len(cases) == 867 and not errors
+assert len(cases) == 870 and not errors
