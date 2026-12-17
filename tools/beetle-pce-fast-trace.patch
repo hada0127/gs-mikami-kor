@@ -1,0 +1,387 @@
+diff --git a/Makefile.common b/Makefile.common
+index f10aecd..f25d594 100755
+--- a/Makefile.common
++++ b/Makefile.common
+@@ -66,6 +66,7 @@ endif
+ ifneq ($(HAVE_GRIFFIN), 1)
+    SOURCES_C += \
+ 	$(MEDNAFEN_DIR)/hw_misc/arcade_card/arcade_card.c \
++	$(CORE_EMU_DIR)/diag_trace.c \
+ 	$(CORE_EMU_DIR)/pcecd_drive.c \
+ 	$(CORE_EMU_DIR)/pcecd.c \
+ 	$(CORE_EMU_DIR)/psg.c \
+diff --git a/libretro.c b/libretro.c
+index f1655bc..391a2a8 100644
+--- a/libretro.c
++++ b/libretro.c
+@@ -14,6 +14,7 @@
+ #include "mednafen/general.h"
+ #include "mednafen/state_helpers.h"
+ 
++#include "mednafen/pce_fast/diag_trace.h"
+ #include "mednafen/pce_fast/pce.h"
+ #include "mednafen/pce_fast/vdc.h"
+ #include "mednafen/pce_fast/psg.h"
+@@ -2456,6 +2457,8 @@ void update_geometry(unsigned width, unsigned height)
+ 
+ void retro_run(void)
+ {
++   pce_trace_init();
++   pce_trace_next_frame();
+    static bool last_palette_format;
+    EmulateSpecStruct spec;
+    bool resolution_changed = false;
+diff --git a/mednafen/pce_fast/diag_trace.c b/mednafen/pce_fast/diag_trace.c
+new file mode 100644
+index 0000000..b52e069
+--- /dev/null
++++ b/mednafen/pce_fast/diag_trace.c
+@@ -0,0 +1,54 @@
++#include <stdlib.h>
++#include <string.h>
++#include "diag_trace.h"
++FILE *pce_trace_file;
++unsigned pce_trace_frame;
++static unsigned pcs[128], pc_count;
++int pce_trace_video;
++void pce_trace_init(void)
++{
++ const char *path = getenv("PCE_TRACE"), *list = getenv("PCE_TRACE_PCS");
++ char *copy, *part;
++ if (!path || !*path || pce_trace_file) return;
++ pce_trace_file = fopen(path, "w");
++ if (!pce_trace_file) return;
++ setvbuf(pce_trace_file, NULL, _IOFBF, 1 << 20);
++ pce_trace_video = !getenv("PCE_TRACE_NOVIDEO");
++ if (!list) return;
++ copy = strdup(list);
++ if (!copy) return;
++ for (part = strtok(copy, ","); part && pc_count < 128; part = strtok(NULL, ","))
++  pcs[pc_count++] = strtoul(part, NULL, 0) & 0xffff;
++ free(copy);
++}
++void pce_trace_next_frame(void) { if (pce_trace_file) { ++pce_trace_frame; fflush(pce_trace_file); } }
++int pce_trace_pc(unsigned pc)
++{
++ unsigned i;
++ if (!pce_trace_file) return 0;
++ for (i = 0; i < pc_count; ++i) if (pcs[i] == pc) return 1;
++ return 0;
++}
++unsigned pce_diag_prev_pc;
++uint8_t pce_diag_written[0x200000];
++uint32_t pce_diag_execd[0x200000];
++#include "pce.h"
++#include "vdc.h"
++/* Copy and clear the write flags and execution counts accumulated since the last call. */
++void retro_diag_take(uint8_t *written, uint32_t *execd)
++{
++ memcpy(written, pce_diag_written, sizeof pce_diag_written);
++ memcpy(execd, pce_diag_execd, sizeof pce_diag_execd);
++ memset(pce_diag_written, 0, sizeof pce_diag_written);
++ memset(pce_diag_execd, 0, sizeof pce_diag_execd);
++}
++/* Snapshot VRAM, SAT, VCE palette and VDC registers (CR RCR BXR BYR MWR HSR HDR VSR VDR VCR DCR SATB). */
++void retro_diag_vdc(uint16_t *vram, uint16_t *sat, uint16_t *pal, uint16_t *regs)
++{
++ memcpy(vram, vdc->VRAM, 65536 * 2);
++ memcpy(sat, vdc->SAT, 0x100 * 2);
++ memcpy(pal, vce.color_table, 0x200 * 2);
++ regs[0] = vdc->CR; regs[1] = vdc->RCR; regs[2] = vdc->BXR; regs[3] = vdc->BYR;
++ regs[4] = vdc->MWR; regs[5] = vdc->HSR; regs[6] = vdc->HDR; regs[7] = vdc->VSR;
++ regs[8] = vdc->VDR; regs[9] = vdc->VCR; regs[10] = vdc->DCR; regs[11] = vdc->SATB;
++}
+diff --git a/mednafen/pce_fast/diag_trace.h b/mednafen/pce_fast/diag_trace.h
+new file mode 100644
+index 0000000..ffbc385
+--- /dev/null
++++ b/mednafen/pce_fast/diag_trace.h
+@@ -0,0 +1,22 @@
++#ifndef PCE_DIAG_TRACE_H
++#define PCE_DIAG_TRACE_H
++#include <stdio.h>
++#include <stdint.h>
++extern FILE *pce_trace_file;
++extern unsigned pce_trace_frame;
++extern unsigned pce_diag_prev_pc;
++extern uint8_t pce_diag_written[0x200000];
++extern uint32_t pce_diag_execd[0x200000];
++void pce_trace_init(void);
++void pce_trace_next_frame(void);
++int pce_trace_pc(unsigned pc);
++#define TRACE(...) do { if (pce_trace_file) fprintf(pce_trace_file, __VA_ARGS__); } while (0)
++/* VDC/VCE/VRAM lines; PCE_TRACE_NOVIDEO=1 suppresses them. */
++extern int pce_trace_video;
++#define TRACEV(...) do { if (pce_trace_file && pce_trace_video) fprintf(pce_trace_file, __VA_ARGS__); } while (0)
++/* Physical (21-bit) write flags and instruction counts; active only with PCE_TRACE. */
++#define DIAG_MARK(phys) do { if (pce_trace_file) pce_diag_written[(phys) & 0x1FFFFF] |= 1; } while (0)
++/* Bit 1 of the same flag byte records a non-zero-page CPU read (RdMem). */
++#define DIAG_READ(phys) do { if (pce_trace_file) pce_diag_written[(phys) & 0x1FFFFF] |= 2; } while (0)
++static inline void pce_diag_exec(unsigned phys) { ++pce_diag_execd[phys & 0x1FFFFF]; }
++#endif
+diff --git a/mednafen/pce_fast/huc6280.c b/mednafen/pce_fast/huc6280.c
+index ba64b81..00983ef 100644
+--- a/mednafen/pce_fast/huc6280.c
++++ b/mednafen/pce_fast/huc6280.c
+@@ -19,6 +19,7 @@
+ #include <string.h>
+ #include <boolean.h>
+ 
++#include "diag_trace.h"
+ #include "pce.h"
+ #include "vdc.h"
+ #include "../state_helpers.h"
+@@ -136,6 +137,7 @@ static void HuC6280_FlushMPRCache(void)
+ static INLINE uint8 RdMem(unsigned int A)
+ {
+    uint8 wmpr = HuCPU.MPR[A >> 13];
++ DIAG_READ((wmpr << 13) | (A & 0x1FFF));
+  return(HuCPU.PCERead[wmpr]((wmpr << 13) | (A & 0x1FFF)));
+ }
+ 
+@@ -152,6 +154,7 @@ static INLINE uint16 RdMem16(unsigned int A)
+ static INLINE void WrMem(unsigned int A, uint8 V)
+ {
+    uint8 wmpr = HuCPU.MPR[A >> 13];
++ DIAG_MARK((wmpr << 13) | (A & 0x1FFF));
+  HuCPU.PCEWrite[wmpr]((wmpr << 13) | (A & 0x1FFF), V);
+ }
+ 
+@@ -162,6 +165,7 @@ static INLINE uint8 RdOp(unsigned int A)
+ 
+ #define PUSH(V) \
+ {       \
++   DIAG_MARK(0x1F0100 + HU_S); \
+    HU_Page1[0x100 + HU_S] = V; \
+    HU_S--;  \
+ }       
+@@ -432,8 +436,8 @@ static uint8 ZNTable[256];
+ #define RMW_IND(op) { unsigned int EA; uint8 x; GetIND(EA); x = RdMem(EA); op; WrMem(EA, x); break; }
+ #define RMW_IX(op)  { unsigned int EA; uint8 x; GetIX(EA); x=RdMem(EA); op; WrMem(EA,x); break; }
+ #define RMW_IY(op)  { unsigned int EA; uint8 x; GetIY(EA); x=RdMem(EA); op; WrMem(EA,x); break; }
+-#define RMW_ZP(op)  { uint8 EA; uint8 x; GetZP(EA); x=HU_Page1[EA]; op; HU_Page1[EA] = x; break; }
+-#define RMW_ZPX(op) { uint8 EA; uint8 x; GetZPI(EA,HU_X); x=HU_Page1[EA]; op; HU_Page1[EA] = x; break;}
++#define RMW_ZP(op)  { uint8 EA; uint8 x; GetZP(EA); x=HU_Page1[EA]; op; DIAG_MARK(0x1F0000 + EA); HU_Page1[EA] = x; break; }
++#define RMW_ZPX(op) { uint8 EA; uint8 x; GetZPI(EA,HU_X); x=HU_Page1[EA]; op; DIAG_MARK(0x1F0000 + EA); HU_Page1[EA] = x; break;}
+ 
+ #define LD_IM(op)	{ uint8 x; x=RdAtPC(); IncPC(); op; break; }
+ #define LD_ZP(op)	{ uint8 EA; uint8 x; GetZP(EA); x=HU_Page1[EA]; op; break; }
+@@ -460,9 +464,9 @@ static uint8 ZNTable[256];
+ // Block memory transfer load
+ #define LD_BMT(op)	{ PUSH(HU_Y); PUSH(HU_A); PUSH(HU_X); GetAB(HuCPU.bmt_src); GetAB(HuCPU.bmt_dest); GetAB(HuCPU.bmt_length); op; HuCPU.in_block_move = 0; HU_X = POP(); HU_A = POP(); HU_Y = POP(); break; }
+ 
+-#define ST_ZP(r)	{uint8 EA; GetZP(EA); HU_Page1[EA] = r; break;}
+-#define ST_ZPX(r)	{uint8 EA; GetZPI(EA,HU_X); HU_Page1[EA] = r; break;}
+-#define ST_ZPY(r)	{uint8 EA; GetZPI(EA,HU_Y); HU_Page1[EA] = r; break;}
++#define ST_ZP(r)	{uint8 EA; GetZP(EA); DIAG_MARK(0x1F0000 + EA); HU_Page1[EA] = r; break;}
++#define ST_ZPX(r)	{uint8 EA; GetZPI(EA,HU_X); DIAG_MARK(0x1F0000 + EA); HU_Page1[EA] = r; break;}
++#define ST_ZPY(r)	{uint8 EA; GetZPI(EA,HU_Y); DIAG_MARK(0x1F0000 + EA); HU_Page1[EA] = r; break;}
+ #define ST_AB(r)	{unsigned int EA; GetAB(EA); WrMem(EA, r); break;}
+ #define ST_ABI(reg,r)	{unsigned int EA; GetABI(EA,reg); WrMem(EA,r); break; }
+ #define ST_ABX(r)	ST_ABI(HU_X,r)
+@@ -655,6 +659,22 @@ void HuC6280_Run(int32 cycles)
+             HU_PI = HU_P;
+             HuCPU.IRQMaskDelay = HuCPU.IRQMask;
+ 
++            if (pce_trace_file) {
++               unsigned rpc = GetRealPC();
++               pce_diag_exec((HuCPU.MPR[rpc >> 13] << 13) | (rpc & 0x1FFF));
++               if (pce_trace_pc(rpc)) {
++                  unsigned k;
++                  COMPRESS_FLAGS();
++                  TRACE("PC %u %04X A=%02X X=%02X Y=%02X P=%02X MPR=", pce_trace_frame, rpc, HU_A, HU_X, HU_Y, HU_P);
++                  for (k=0;k<8;k++) TRACE("%02X", HuCPU.MPR[k]);
++                  TRACE(" ZP=");
++                  for (k=0;k<8;k++) TRACE("%02X", RdMem(0x20f8+k));
++                  TRACE(" prev=%04X S=%02X STK=", pce_diag_prev_pc, HU_S);
++                  for (k=1;k<=8;k++) TRACE("%02X", HU_Page1[0x100 + ((HU_S + k) & 0xFF)]);
++                  TRACE("\n");
++               }
++               pce_diag_prev_pc = rpc;
++            }
+             b1 = RdAtPC();
+ 
+             ADDCYC(CycTable[b1]);
+diff --git a/mednafen/pce_fast/huc6280_ops.h b/mednafen/pce_fast/huc6280_ops.h
+index 88a92e8..a69ed7c 100644
+--- a/mednafen/pce_fast/huc6280_ops.h
++++ b/mednafen/pce_fast/huc6280_ops.h
+@@ -602,7 +602,7 @@ case 0xF4: /* SET */
+ 		case 0x01: IncPC(); LD_IX(ORA);
+ 		case 0x11: IncPC(); LD_IY(ORA);
+ 	    }
+-	    HU_Page1[HU_X] /*PAGE1_W[HU_X]*/ =  HU_A;
++	    DIAG_MARK(0x1F0000 + HU_X); HU_Page1[HU_X] /*PAGE1_W[HU_X]*/ =  HU_A;
+ 	    HU_A = Abackup;
+ 	   }
+       break;
+diff --git a/mednafen/pce_fast/pcecd.c b/mednafen/pce_fast/pcecd.c
+index 6b7cc79..cc741b3 100644
+--- a/mednafen/pce_fast/pcecd.c
++++ b/mednafen/pce_fast/pcecd.c
+@@ -34,6 +34,12 @@
+ 
+ #include "pcecd_drive.h"
+ #include "pcecd.h"
++#include "diag_trace.h"
++
++static uint64_t diag_ad_hash = UINT64_C(14695981039346656037);
++static uint64_t diag_ad_count;
++static FILE *diag_ad_pcm;
++static unsigned diag_ad_clip;
+ 
+ static unsigned int OC_Multiplier;
+ 
+@@ -621,10 +627,23 @@ void PCECD_Write(uint32 timestamp, uint32 physAddr, uint8 data)
+          }
+ 
+          if(ADPCM.Playing && !(data & 0x20))
++         {
++            TRACE("AD STOP %u addr=%04X remaining=%04X cmd=%02X\n", pce_trace_frame, ADPCM.ReadAddr, ADPCM.LengthCount, data);
+             ADPCM.Playing = false;
++         }
+ 
+          if(!ADPCM.Playing && (data & 0x20))
+          {
++            TRACE("AD START %u addr=%04X len=%04X rate=%u cmd=%02X\n", pce_trace_frame, ADPCM.Addr, ADPCM.LengthCount, ADPCM.SampleFreq, data);
++            if(pce_trace_file) { diag_ad_hash = UINT64_C(14695981039346656037); diag_ad_count = 0; }
++            if(diag_ad_pcm) { fclose(diag_ad_pcm); diag_ad_pcm = NULL; }
++            if(pce_trace_file && getenv("PCE_ADPCM_PCM_PREFIX"))
++            {
++               char path[1024];
++               snprintf(path, sizeof path, "%s-%u.pcm", getenv("PCE_ADPCM_PCM_PREFIX"), ++diag_ad_clip);
++               diag_ad_pcm = fopen(path, "wb");
++               if(diag_ad_pcm) setvbuf(diag_ad_pcm, NULL, _IOFBF, 1 << 20);
++            }
+             ADPCM.bigdiv = ADPCM.bigdivacc * (16 - ADPCM.SampleFreq);
+             ADPCM.Playing = true;
+             ADPCM.HalfReached = false;	// Not sure about this.
+@@ -712,7 +731,13 @@ static INLINE void ADPCM_PB_Run(int32 basetime, int32 run_time)
+             ADPCM.EndReached = true;
+ 
+             if(ADPCM.LastCmd & 0x40)
++            {
++               TRACE("AD END %u addr=%04X\n", pce_trace_frame, ADPCM.ReadAddr);
++               TRACE("AD PCM %u samples=%llu hash=%016llx\n", pce_trace_frame,
++                     (unsigned long long)diag_ad_count, (unsigned long long)diag_ad_hash);
++               if(diag_ad_pcm) { fclose(diag_ad_pcm); diag_ad_pcm = NULL; }
+                ADPCM.Playing = false;
++            }
+          }
+ 
+          ADPCM.PlayBuffer = ADPCM.RAM[ADPCM.ReadAddr];
+@@ -743,6 +768,18 @@ static INLINE void ADPCM_PB_Run(int32 basetime, int32 run_time)
+          ADPCM.lpf_accum += (int32)((((int64)(pcm << 16) - ADPCM.lpf_accum) * ADPCM.lpf_coeff) >> 16);
+          pcm = ADPCM.lpf_accum >> 16;
+ 
++         if(pce_trace_file)
++         {
++            uint32_t v = (uint32_t)pcm;
++            for(int b = 0; b < 4; ++b)
++            {
++               diag_ad_hash = (diag_ad_hash ^ (v & 0xff)) * UINT64_C(1099511628211);
++               v >>= 8;
++            }
++            ++diag_ad_count;
++            if(diag_ad_pcm) fwrite(&pcm, sizeof pcm, 1, diag_ad_pcm);
++         }
++
+          synthtime = ((basetime + (ADPCM.bigdiv >> 16))) / (3 * OC_Multiplier);
+ 
+          if(sbuf[0] && sbuf[1])
+diff --git a/mednafen/pce_fast/pcecd_drive.c b/mednafen/pce_fast/pcecd_drive.c
+index ecbd073..fa03224 100644
+--- a/mednafen/pce_fast/pcecd_drive.c
++++ b/mednafen/pce_fast/pcecd_drive.c
+@@ -23,6 +23,7 @@
+ #include "../state_helpers.h"
+ 
+ #include "pcecd_drive.h"
++#include "diag_trace.h"
+ 
+ static uint32 CD_DATA_TRANSFER_RATE;
+ static uint32 System_Clock;
+@@ -501,6 +502,7 @@ static void DoREAD6(const uint8 *cdb)
+       sc = 256;
+    }
+ 
++   TRACE("CD READ %u lba=%u count=%u\n", pce_trace_frame, sa, sc);
+    DoREADBase(sa, sc);
+ }
+ 
+@@ -549,6 +551,7 @@ static void DoNEC_PCE_SAPSP(const uint8 *cdb)
+ 
+  pce_lastsapsp_timestamp = monotonic_timestamp;
+ 
++ TRACE("CD START %u cdb1=%02X fmt=%02X track=%02X lba=%u\n", pce_trace_frame, cdb[1], cdb[9], cdb[2], new_read_sec_start);
+  read_sec = read_sec_start = new_read_sec_start;
+  read_sec_end = toc.tracks[100].lba;
+ 
+@@ -608,6 +611,7 @@ static void DoNEC_PCE_SAPEP(const uint8 *cdb)
+          break;
+    }
+ 
++   TRACE("CD END %u mode=%02X fmt=%02X track=%02X lba=%u\n", pce_trace_frame, cdb[1], cdb[9], cdb[2], new_read_sec_end);
+    read_sec_end = new_read_sec_end;
+ 
+    switch(cdb[1])	// PCE CD(TODO: Confirm these, and check the mode mask):
+diff --git a/mednafen/pce_fast/vdc.c b/mednafen/pce_fast/vdc.c
+index 569a811..4216ace 100644
+--- a/mednafen/pce_fast/vdc.c
++++ b/mednafen/pce_fast/vdc.c
+@@ -29,6 +29,7 @@ The spectrum peaked at 15734 Hz.  21477272.727272... / 3 / 15734 = 455.00(CPU cy
+ #include <math.h>
+ #include <string.h>
+ 
++#include "diag_trace.h"
+ #include "pce.h"
+ #include "../video.h"
+ #include "vdc.h"
+@@ -320,6 +321,7 @@ DECLFR(VCE_Read)
+ 
+ DECLFW(VCE_Write)
+ {
++   TRACEV("VCE %u %X %02X addr=%03X\n", pce_trace_frame, A&7, V, vce.ctaddress&0x1ff);
+    switch(A&0x7)
+    {
+       case 0: SetVCECR(V); break;
+@@ -360,6 +362,7 @@ static void DoDMA(vdc_t *vdc)
+       {
+          if(vdc->DESR < VRAM_Size)
+          {
++            TRACEV("VRAM %u DMA %04X %04X\n", pce_trace_frame, vdc->DESR, vdc->DMAReadBuffer);
+             vdc->VRAM[vdc->DESR] = vdc->DMAReadBuffer;
+             FixTileCache(vdc, vdc->DESR);
+             vdc->spr_tile_clean[vdc->DESR >> 6] = 0;
+@@ -389,6 +392,7 @@ DECLFW(VDC_Write)
+    int chip = 0;
+ 
+    A &= 0x3;
++   TRACEV("VDC %u %d %d %02X sel=%02X mawr=%04X\n", pce_trace_frame, chip, A, V, vdc->select, vdc->MAWR);
+ 
+    switch(A)
+    {
+@@ -411,6 +415,7 @@ DECLFW(VDC_Write)
+                                     while(vdc->DMARunning)
+                                        DoDMA(vdc);
+ 
++                                    TRACEV("VRAM %u VWR %04X %04X\n", pce_trace_frame, vdc->MAWR, (V<<8)|vdc->write_latch);
+                                     vdc->VRAM[vdc->MAWR] = (V << 8) | vdc->write_latch;
+                                     FixTileCache(vdc, vdc->MAWR);
+                                     vdc->spr_tile_clean[vdc->MAWR >> 6] = 0;
+@@ -436,6 +441,7 @@ DECLFW(VDC_Write)
+                    case 0x12: REGSETP(vdc->LENR, V, msb);
+                               if(msb)
+                               {
++                                 TRACEV("DMA %u src=%04X dst=%04X len=%04X\n", pce_trace_frame, vdc->SOUR, vdc->DESR, vdc->LENR);
+                                  vdc->DMARunning = 1;
+                                  vdc->DMAReadWrite = 0;
+                                  if(vdc->burst_mode && !(vdc->DCR & 0x02))
+@@ -868,6 +874,7 @@ void VDC_RunFrame(EmulateSpecStruct *espec, bool IsHES)
+                vdc->SATBPending = 0;
+                vdc->sat_dma_slcounter = 2;
+ 
++               TRACEV("SATB %u addr=%04X\n", pce_trace_frame, vdc->SATB);
+                DoSATDMA(vdc);
+             }
+          }

@@ -1,0 +1,76 @@
+segment_id	cue_id	start_ms	end_ms	speaker	text	source	review_status
+version_13	1	560	2900	오키누	お札のバージョンが違いますよ	asr:faster-whisper-medium(word ts)	reviewed:asr-medium-wordts+model
+version_13	2	3380	7200	오키누	バージョン3.0以上のお札を使ってくださいね	asr:faster-whisper-medium(word ts)	reviewed:asr-medium-wordts+model
+version_13	3	9260	13600	요코시마	お札じゃなくてシステムカードだってば、おキヌちゃん	asr:faster-whisper-medium(word ts)	reviewed:asr-medium-wordts+model
+preview_15	1	0	1700	요코시마	ミカミさーん!	asr:faster-whisper-medium(word ts)	reviewed:asr-medium-wordts+model
+preview_15	2	1780	4400	요코시마	大ニュース!大ニュースっすよー!	asr:faster-whisper-medium(word ts)	reviewed:asr-medium-wordts+model
+preview_15	3	5220	9900	요코시마	今度俺たちがスーパーCDロムロムでゲームになるんすよー!	asr:faster-whisper-medium(word ts)	reviewed:asr-medium-wordts+model
+preview_15	4	10400	11900	요코시마	ちょっとミカミさん!	asr:faster-whisper-medium(word ts)	reviewed:asr-medium-wordts+model
+preview_15	5	12040	15000	요코시마	寝てないで皆さんに挨拶したほうがいいんじゃないすか?	asr:faster-whisper-medium(word ts)	reviewed:asr-medium-wordts+model
+preview_15	6	16360	19300	요코시마	ゴーストスイーパーミカミ 第1話	asr:faster-whisper-medium(word ts)	reviewed:asr-medium-wordts+model
+preview_15	7	19540	21000	요코시마	夢の中へ	asr:faster-whisper-medium(word ts)	reviewed:asr-medium-wordts+model
+preview_15	8	21120	23100	요코시마	もうちょっとミカミさん!	asr:faster-whisper-medium(word ts)	reviewed:asr-medium-wordts+model
+preview_15	9	23280	26000	요코시마	早く起きないとゲームが始まっちゃうっすよー!	asr:faster-whisper-medium(word ts)	reviewed:asr-medium-wordts+model
+preview_16	1	0	3600	미카미	ねえヨコシマくん、私が二人いたらいいと思わない?	asr:faster-whisper-medium(word ts)	reviewed:asr-medium-wordts+model
+preview_16	2	4180	7950	미카미	仕事が二倍こなせるし、そうなれば収入も二倍よ	asr:faster-whisper-medium(word ts)	reviewed:asr-medium-wordts+model
+preview_16	3	8020	10400	요코시마	そうですよね!ミカミさんが二人いたら、	asr:faster-whisper-medium(word ts)	reviewed:asr-medium-wordts+model
+preview_16	4	10640	12400	요코시마	いつもの倍のぞきができるし、	asr:faster-whisper-medium(word ts)	reviewed:asr-medium-wordts+model
+preview_16	5	12680	15100	요코시마	俺のものになる確率も高くなるのでは	asr:faster-whisper-medium(word ts)	reviewed:asr-medium-wordts+model
+preview_16	6	15160	17350	미카미	何考えてんのよあんたは	asr:faster-whisper-medium(word ts)	reviewed:asr-medium-wordts+model
+preview_16	7	17420	19700	요코시마	次回、ゴーストスイーパーミカミ	asr:faster-whisper-medium(word ts)	reviewed:asr-medium-wordts+model
+preview_16	8	19760	21150	요코시마	ミカミとミカミ	asr:faster-whisper-medium(word ts)	reviewed:asr-medium-wordts+model
+preview_16	9	21240	24000	요코시마	しまった!ミカミさんが二人ということは、	asr:faster-whisper-medium(word ts)	reviewed:asr-medium-wordts+model
+preview_16	10	24200	26300	요코시마	殴られる数も倍になる?	asr:faster-whisper-medium(word ts)	reviewed:asr-medium-wordts+model
+preview_17	1	400	3150	요코시마	ミカミさん、いったい何してるんですか?	asr:faster-whisper-medium(word ts)	reviewed:asr-medium-wordts+model
+preview_17	2	3340	6450	미카미	何って、逃げる用意に決まってんじゃないの!	asr:faster-whisper-medium(word ts)	reviewed:asr-medium-wordts+model
+preview_17	3	6600	8700	요코시마	逃げるって、夜逃げかなんかで?	asr:faster-whisper-medium(word ts)	reviewed:asr-medium-wordts+model
+preview_17	4	8860	10600	미카미	何くだらないこと言ってるの!	asr:faster-whisper-medium(word ts)	reviewed:asr-medium-wordts+model
+preview_17	5	10780	12750	미카미	奴が来るのよ、奴が!	asr:faster-whisper-medium(word ts)	reviewed:asr-medium-wordts+model
+preview_17	6	12840	13700	요코시마	は?	asr:faster-whisper-medium(word ts)	reviewed:asr-medium-wordts+model
+preview_17	7	14140	16650	요코시마	次回、ゴーストスイーパーミカミ	asr:faster-whisper-medium(word ts)	reviewed:asr-medium-wordts+model
+preview_17	8	16680	18700	요코시마	史上最大の決戦	asr:faster-whisper-medium(word ts)	reviewed:asr-medium-wordts+model
+preview_17	9	18740	21050	미카미	ボヤボヤしてると置いてくわよ!	asr:faster-whisper-medium(word ts)	reviewed:asr-medium-wordts+model
+preview_17	10	21100	22350	요코시마	ね、ねえミカミさん、	asr:faster-whisper-medium(word ts)	reviewed:asr-medium-wordts+model
+preview_17	11	22400	24200	요코시마	や、奴って誰なんすか?	asr:faster-whisper-medium(word ts)	reviewed:asr-medium-wordts+model
+preview_select	1	580	1900	(미상)	毎度ありねー	asr:faster-whisper-medium(word ts)	reviewed:asr-medium-wordts+model
+order_01_intro	1	0	4000	나레이션	美神事務所に美神を頼ってやってきた冥子	asr:faster-whisper-medium(word ts) on WP4 capture	reviewed:asr-medium-wordts+model
+order_01_intro	2	4140	5350	나레이션	しかし	asr:faster-whisper-medium(word ts) on WP4 capture	reviewed:asr-medium-wordts+model
+order_01_intro	3	5480	9690	나레이션	泣きじゃくるだけの冥子に不安を感じる美神であった	asr:faster-whisper-medium(word ts) on WP4 capture	reviewed:asr-medium-wordts+model
+order_02_intro	1	370	4000	나레이션	マネキンにされるという事件が発生し、	asr:faster-whisper-medium(word ts) on WP4 capture	reviewed:asr-medium-wordts+model
+order_02_intro	2	4270	8900	나레이션	調査のため、事件現場のデパートに向かった美神たち。	asr:faster-whisper-medium(word ts) on WP4 capture	reviewed:asr-medium-wordts+model
+order_02_intro	3	9090	10900	나레이션	だが、そこには、	asr:faster-whisper-medium(word ts) on WP4 capture	reviewed:asr-medium-wordts+model
+order_02_intro	4	11010	13700	나레이션	美神たちを狙う謎の影が。	asr:faster-whisper-medium(word ts) on WP4 capture	reviewed:asr-medium-wordts+model
+order_03_intro	1	0	5500	나레이션	突然、美神事務所に怒鳴り込んできたドクター・カオスとマリア	asr:faster-whisper-medium(word ts) on WP4 capture	reviewed:asr-medium-wordts+model
+order_03_intro	2	5680	10450	나레이션	カオスに渡された一枚の写真を見て驚く美神	asr:faster-whisper-medium(word ts) on WP4 capture	reviewed:asr-medium-wordts+model
+order_03_intro	3	10580	13950	나레이션	その写真に写っていたものは	asr:faster-whisper-medium(word ts) on WP4 capture	reviewed:asr-medium-wordts+model
+order_03_intro	4	14580	16800	나레이션	そして美神の運命は	asr:faster-whisper-medium(word ts) on WP4 capture	reviewed:asr-medium-wordts+model
+order_01_prebattle	1	0	4800	에미	ちょっと待ちなさいよ令子、おたくにこの仕事は渡せないわけ	asr:faster-whisper-medium(word ts) on WP4 capture	reviewed:asr-medium-wordts+model
+order_01_prebattle	2	4940	8300	레이코	なによエミ、また私の邪魔をする気?	asr:faster-whisper-medium(word ts) on WP4 capture	reviewed:asr-medium-wordts+model
+order_01_prebattle	3	8460	12050	레이코	泣きを見る前にとっとと帰ったほうがいいんじゃないの	asr:faster-whisper-medium(word ts) on WP4 capture	reviewed:asr-medium-wordts+model
+order_01_prebattle	4	12220	14950	에미	あら、そんなこと言っていいわけ?	asr:faster-whisper-medium(word ts) on WP4 capture	reviewed:asr-medium-wordts+model
+order_01_prebattle	5	15120	16650	에미	あとで後悔するわよ	asr:faster-whisper-medium(word ts) on WP4 capture	reviewed:asr-medium-wordts+model
+order_01_prebattle	6	16800	19150	레이코	できるもんならやってみなさいよ	asr:faster-whisper-medium(word ts) on WP4 capture	reviewed:asr-medium-wordts+model
+order_01_prebattle	7	19340	22600	요코시마	美神さん、そんなこと言って負けても知りませんよ	asr:faster-whisper-medium(word ts) on WP4 capture	reviewed:asr-medium-wordts+model
+order_01_prebattle	8	22800	25500	레이코	何言ってるの、あんたも戦うのよ	asr:faster-whisper-medium(word ts) on WP4 capture	reviewed:asr-medium-wordts+model
+order_01_prebattle	9	25720	27500	레이코	おキヌちゃんも頑張ってね	asr:faster-whisper-medium(word ts) on WP4 capture	reviewed:asr-medium-wordts+model
+order_01_prebattle	10	27660	28150	오키누	はい	asr:faster-whisper-medium(word ts) on WP4 capture	reviewed:asr-medium-wordts+model
+order_01_prebattle	11	28180	29900	레이코	みんな、行くわよ!	asr:faster-whisper-medium(word ts) on WP4 capture	reviewed:asr-medium-wordts+model
+order_01_prebattle	12	30040	30900	(상대)	イエス!	asr:faster-whisper-medium(word ts) on WP4 capture	reviewed:asr-medium-wordts+model
+order_01_prebattle	13	31020	34950	(상대)	横島さん、友達なのに、すまんですの	asr:faster-whisper-medium(word ts) on WP4 capture	reviewed:asr-medium-wordts+model
+order_01_prebattle	14	35540	38550	요코시마	いやじゃー!戦いたくないー!	asr:faster-whisper-medium(word ts) on WP4 capture	reviewed:asr-medium-wordts+model
+order_01_prebattle	15	38680	41150	레이코	このゴーストスイーパー美神令子が	asr:faster-whisper-medium(word ts) on WP4 capture	reviewed:asr-medium-wordts+model
+order_01_prebattle	16	41220	43850	레이코	極楽へ行かせてあげるわ	asr:faster-whisper-medium(word ts) on WP4 capture	reviewed:asr-medium-wordts+model
+order_02_prebattle	1	0	5950	카오스	美神令子、その仕事はこちらに譲っていただこうか	asr:faster-whisper-medium(word ts) on WP4 capture	reviewed:asr-medium-wordts+model
+order_02_prebattle	2	6820	8200	레이코	ドクター・カオス!	asr:faster-whisper-medium(word ts) on WP4 capture	reviewed:asr-medium-wordts+model
+order_02_prebattle	3	8300	12950	카오스	わけは言えんがな、こちらも生活がかかっておるんでな	asr:faster-whisper-medium(word ts) on WP4 capture	reviewed:asr-medium-wordts+model
+order_02_prebattle	4	13200	15800	카오스	おとなしく言うこと聞いてもらおう	asr:faster-whisper-medium(word ts) on WP4 capture	reviewed:asr-medium-wordts+model
+order_02_prebattle	5	15860	19700	레이코	なるほど、家賃が払えなくて困ってるわけね	asr:faster-whisper-medium(word ts) on WP4 capture	reviewed:asr-medium-wordts+model
+order_02_prebattle	6	19900	21350	카오스	その通り	asr:faster-whisper-medium(word ts) on WP4 capture	reviewed:asr-medium-wordts+model
+order_02_prebattle	7	21480	24900	카오스	家賃のため、この〇〇助太刀…(unclear)	asr:faster-whisper-medium(word ts) on WP4 capture	reviewed:asr-medium-wordts+model
+order_02_prebattle	8	25000	27050	카오스	行くぞ、マリア	asr:faster-whisper-medium(word ts) on WP4 capture	reviewed:asr-medium-wordts+model
+order_02_prebattle	9	27160	29200	마리아	イエス、ドクター・カオス	asr:faster-whisper-medium(word ts) on WP4 capture	reviewed:asr-medium-wordts+model
+order_02_prebattle	10	29280	30900	레이코	みんなも行くわよ	asr:faster-whisper-medium(word ts) on WP4 capture	reviewed:asr-medium-wordts+model
+order_02_prebattle	11	31000	31700	일행	はい	asr:faster-whisper-medium(word ts) on WP4 capture	reviewed:asr-medium-wordts+model
+order_02_prebattle	12	33300	34050	요코시마	またですか	asr:faster-whisper-medium(word ts) on WP4 capture	reviewed:asr-medium-wordts+model
+order_02_prebattle	13	34100	37200	레이코	このゴーストスイーパー美神令子が	asr:faster-whisper-medium(word ts) on WP4 capture	reviewed:asr-medium-wordts+model
+order_02_prebattle	14	37280	39750	레이코	極楽へ行かせてあげるわ	asr:faster-whisper-medium(word ts) on WP4 capture	reviewed:asr-medium-wordts+model

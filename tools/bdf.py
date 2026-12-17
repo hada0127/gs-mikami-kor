@@ -12,6 +12,8 @@ def load(path):
                 asc = int(line.split()[1])
             elif line.startswith('ENCODING'):
                 cur = {'enc': int(line.split()[1])}
+            elif line.startswith('DWIDTH') and cur is not None:
+                cur['dw'] = int(line.split()[1])
             elif line.startswith('BBX') and cur is not None:
                 cur['bbx'] = tuple(map(int, line.split()[1:]))
             elif line.startswith('BITMAP') and cur is not None:

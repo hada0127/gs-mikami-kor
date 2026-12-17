@@ -9,6 +9,7 @@ from cdimg import header_lba, make_sector
 from hasm import asm
 from pack import scripts
 from script import ROOT, START, read_track
+from voice import install_voice
 
 
 def install(data):
@@ -26,6 +27,7 @@ def build(src, dest):
     scripts(orig, data)
     install(data)
     graphics(data)
+    install_voice(orig, data)
     assert len(data) == len(orig)
     with dest.open("xb") as out, src.open("rb") as f:
         shutil.copyfileobj(f, out)
