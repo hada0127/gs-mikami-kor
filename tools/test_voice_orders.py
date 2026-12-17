@@ -34,9 +34,12 @@ EXPECTED = ((558, 1422), (1030, 2135), (1030,))
 # The VBlank hook polls ADPCM status $180C bit 3 once per frame, so the runtime
 # anchor (state 1) lands on the hardware AD START frame or the next one.
 MAX_ANCHOR_OFFSET = 1
+# A cue not prepared in time is shown late instead of delaying the game.
+MAX_START_DELAY = 2
 ACCEPTANCE = ("Acceptance: total boundary error (anchor offset from hardware AD START + "
-              "first display / BAT restore delay) <= 6 frames (100 ms). The exact s/e "
-              "boundary captures are informational and not acceptance criteria.")
+              "first display / BAT restore delay) <= 6 frames (100 ms), and every cue "
+              "first shown <= 2 frames after its start. The exact s/e boundary captures "
+              "are informational and not acceptance criteria.")
 # Banks holding the order and bonus loaders: resident $80, order bank $81
 # (sectors 1887-1890), bonus bank $81 (voice.OVERLAY) and bank $86 (0x3BC000).
 CODE_BANKS = ((0x1000, 0x4000), (1887 * 2048, 0x6000),
@@ -483,15 +486,18 @@ def main():
                           runtime_anchor_frame=a, anchor_offset_frames=offset,
                           max_total_error_frames=max((t for t in totals if t is not None),
                                                      default=None))
+            late = [j for j, c in enumerate(cue_reports, 1)
+                    if c["start_delay_frames"] is None or c["start_delay_frames"] > MAX_START_DELAY]
+            result["late_cues"] = late
             result["pass"] = (audio_ok and raw_ok and stream_ok and not outside and not stray
-                              and timing_ok) and all(
+                              and timing_ok and not late) and all(
                 c["s-1"] and c["e-1"] for c in cue_reports)
             passed &= result["pass"]
             report[segment] = result
             print(segment, "PASS" if result["pass"] else "FAIL", "AD START", pa,
                   "anchor", a, "offset", offset, "max total error",
                   result["max_total_error_frames"], "outside", len(outside),
-                  "outside footprint", len(stray),
+                  "outside footprint", len(stray), "late cues", late,
                   "audio", audio_ok, flush=True)
     contact_sheet(shots, args.out / "contact-sheet.png")
     resumed = save_load_order(args.core, patched_cue, args.system, args.out)

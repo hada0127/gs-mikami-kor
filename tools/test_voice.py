@@ -148,12 +148,21 @@ def stray(run, other, cues, font, first, last):
     return frames
 
 
-def picture(frame, reference):
-    """Only the band differs, and the reference band is not blank there."""
-    band = np.zeros(frame.shape[:2], bool)
+# Previews 1 and 2 start their first cue while the bonus menu is still up;
+# until the game blanks it, the glyph tiles hide the menu behind the text
+# span. Only these frames, and only band pixels, are excused.
+MENU_OVERLAP = {"preview_15": range(1, 10), "preview_16": range(1, 10)}
+
+
+def footprint_diffs(name, cues, font, run, reference):
+    """(excused menu-overlap frames, failing frames) against the reference run."""
+    band = np.zeros(run.shape[1:3], bool)
     band[Y : Y + voice.HEIGHT, X : X + voice.WIDTH] = True
-    diff = (frame != reference).any(axis=2)
-    return bool(not diff[~band].any() and reference[diff].max() > 40)
+    excused, failing = [], []
+    for f in stray(run, reference, cues, font, -1, len(run) - 1):
+        inside = not (run[f + 1] != reference[f + 1]).any(axis=2)[~band].any()
+        (excused if inside and f in MENU_OVERLAP.get(name, ()) else failing).append(f)
+    return excused, failing
 
 
 def text(frame):
@@ -214,6 +223,19 @@ def self_check():
     assert judge(start, end, set(range(start, end)), dark)["pass"], "full cue failed"
 
 
+def overlap_self_check():
+    """Band differences are excused only in previews 1-2, frames 1-9."""
+    reference = np.zeros((40, 243, 256, 3), np.uint8)
+    for name, f, y, expect in (("preview_15", 5, Y, ([5], [])),
+                               ("preview_15", 20, Y, ([], [20])),
+                               ("preview_17", 5, Y, ([], [5])),
+                               ("preview_16", 5, Y - 1, ([], [5]))):
+        run = reference.copy()
+        run[f + 1, y, X] = 255
+        got = footprint_diffs(name, [], None, run, reference)
+        assert got == expect, (name, f, y, got)
+
+
 def tsv_self_check():
     """voice.check must reject each malformed timing or source row."""
     ja = voice.rows("voice_ja.tsv", ["segment_id", "cue_id", "start_ms", "end_ms", "speaker",
@@ -241,12 +263,9 @@ def tsv_self_check():
 
 def check_segment(name, cues, font, run, reference, jp, out):
     report = {"segment": name, "cues": []}
-    diff = stray(run, reference, cues, font, -1, len(run) - 1)
-    # Before the game blanks the menu, the preview's glyph tiles hide the
-    # picture behind the whole text span. Reported, not failed.
-    over = [f for f in diff if picture(run[f + 1], reference[f + 1])]
-    report["band_over_picture_frames"] = over
-    report["outside_footprint_diff_frames_vs_disabled"] = [f for f in diff if f not in over]
+    excused, failing = footprint_diffs(name, cues, font, run, reference)
+    report["menu_overlap_frames"] = excused
+    report["outside_footprint_diff_frames_vs_disabled"] = failing
     report["outside_footprint_diff_frames_vs_jp"] = stray(run, jp, cues, font, *SLIDES)
     report["after_stop_equal"] = bool((run[-1] == reference[-1]).all())
     ok = not report["outside_footprint_diff_frames_vs_disabled"]
@@ -295,7 +314,9 @@ def main():
     args.out.mkdir(parents=True)
     tsv_self_check()
     self_check()
-    print("self-checks pass: TSV rejects 5 malformed rows; first-frame-only cue fails", flush=True)
+    overlap_self_check()
+    print("self-checks pass: TSV rejects 5 malformed rows; first-frame-only cue fails; "
+          "band differences fail outside previews 1-2 frames 1-9", flush=True)
     font = bdf.load(ROOT / "font/Galmuri11.bdf")
     cues = voice.cues()
     e = Emu(args.core.resolve(), args.ko_cue.resolve(), args.system.resolve())
