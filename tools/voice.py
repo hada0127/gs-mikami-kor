@@ -25,7 +25,8 @@ TIMING_SLACK = 1  # Frames of rounding allowed between Korean frames and frame(m
 SECTOR = 2048
 FIRST_SECTOR = 18607  # Free sectors 18607-18612 before the track 3 pregap.
 IMAGE = 2 * SECTOR  # One two-sector bank $7F image per preview.
-ORDER_SECTORS = ((4861,), (2743, 2744), (3524, 3525),
+ORDER_TILES = 64  # Composited tiles per half in voice_order.asm.
+ORDER_SECTORS = ((9513, 9514), (2743, 2744), (3524, 3525),
                  (12818, 12819, 12820), (6033, 6034, 5459))
 ORDER_TAIL = 1887 * SECTOR + (0x6CAD - 0x6000)
 OVERLAY = 18287 * SECTOR - 0x6000  # Bonus overlay, bank $81 at $6000.
@@ -134,7 +135,7 @@ def bitmap(lines, font):
     return image
 
 
-def cue_bytes(start, end, image, address, buffer, order=False):
+def cue_bytes(start, end, image, address, buffer):
     """Header, a blank tile and the 1bpp tiles of the non-blank span in each tile row."""
     spans = []
     tiles = bytearray(8)
@@ -149,9 +150,36 @@ def cue_bytes(start, end, image, address, buffer, order=False):
     size = 15 + len(tiles)
     head = start.to_bytes(2, "little") + end.to_bytes(2, "little")
     head += (address + size).to_bytes(2, "little")
-    head += bytes([0 if order else 0x80 * buffer,
-                   0x30 if order else 0x10 + 8 * buffer, len(tiles) // 8])
+    head += bytes([0x80 * buffer, 0x10 + 8 * buffer, len(tiles) // 8])
     return head + bytes(spans) + tiles
+
+
+def outlined_cells(image):
+    """Band cells touched by the text or its one-pixel outline."""
+    padded = np.pad(image, 1)
+    near = np.zeros_like(image)
+    for dy in range(3):
+        for dx in range(3):
+            near |= padded[dy : dy + HEIGHT, dx : dx + WIDTH]
+    return sum(near[8 * r : 8 * r + 8, 8 * c : 8 * c + 8].any()
+               for r in range(3) for c in range(24))
+
+
+def order_cue_bytes(start, end, image, address):
+    """Header and the 1bpp rows of the text's bounding box in whole bytes."""
+    if outlined_cells(image) > ORDER_TILES:
+        raise ValueError((start, "more outlined cells than tiles", outlined_cells(image)))
+    rows = np.flatnonzero(image.any(axis=1))
+    columns = np.flatnonzero(image.any(axis=0)) // 8
+    if not len(rows):
+        raise ValueError((start, "empty cue"))
+    top, height = rows[0], rows[-1] + 1 - rows[0]
+    first, width = columns[0], columns[-1] + 1 - columns[0]
+    box = image[top : top + height, 8 * first : 8 * (first + width)]
+    data = np.packbits(box, axis=1).tobytes()
+    head = start.to_bytes(2, "little") + end.to_bytes(2, "little")
+    head += (address + 10 + len(data)).to_bytes(2, "little")
+    return head + bytes([first, width, top, height]) + data
 
 
 def images():
@@ -197,7 +225,7 @@ def order_images():
                 tiles = bitmap(lines, font)
             except ValueError as error:
                 raise ValueError((segment, n) + error.args[0]) from None
-            image += cue_bytes(start, end, tiles, 0xC000 + len(image), 0, order=True)
+            image += order_cue_bytes(start, end, tiles, 0xC000 + len(image))
         image += b"\xff\xff\xff\xff"
         if len(image) > len(sectors) * SECTOR:
             raise ValueError((segment, "image overflow", len(image), sectors))

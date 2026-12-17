@@ -114,10 +114,46 @@ def play(e, state, i, disable=False, frames=FRAMES):
     return np.array(out)
 
 
-def outside(frames):
-    masked = frames.copy()
-    masked[:, Y : Y + voice.HEIGHT, X : X + voice.WIDTH] = 0
-    return masked
+def footprint(want):
+    """Text pixels and the one-pixel ring around them, clipped to the band."""
+    padded = np.pad(want, 1)
+    near = np.zeros_like(want)
+    for dy in range(3):
+        for dx in range(3):
+            near |= padded[dy : dy + want.shape[0], dx : dx + want.shape[1]]
+    return want, near & ~want
+
+
+def shows(band, want):
+    """Light text pixels with a dark outline: the picture may show elsewhere."""
+    text, ring = footprint(want)
+    return bool((band[text].min(axis=-1) >= 200).all() and (band[ring].max(axis=-1) <= 40).all())
+
+
+def stray(run, other, cues, font, first, last):
+    """Frames first..last-1 (cmd-relative) differing outside the footprints of
+    the cues that may be on screen (start .. end + TOLERANCE)."""
+    masks = [(start, end, np.logical_or(*footprint(voice.bitmap(lines, font))))
+             for start, end, lines in cues]
+    frames = []
+    for f in range(first, last):
+        diff = (run[f + 1] != other[f + 1]).any(axis=2)
+        allowed = np.zeros((voice.HEIGHT, voice.WIDTH), bool)
+        for start, end, mask in masks:
+            if start <= f <= end + TOLERANCE:
+                allowed |= mask
+        diff[Y : Y + voice.HEIGHT, X : X + voice.WIDTH] &= ~allowed
+        if diff.any():
+            frames.append(f)
+    return frames
+
+
+def picture(frame, reference):
+    """Only the band differs, and the reference band is not blank there."""
+    band = np.zeros(frame.shape[:2], bool)
+    band[Y : Y + voice.HEIGHT, X : X + voice.WIDTH] = True
+    diff = (frame != reference).any(axis=2)
+    return bool(not diff[~band].any() and reference[diff].max() > 40)
 
 
 def text(frame):
@@ -205,14 +241,16 @@ def tsv_self_check():
 
 def check_segment(name, cues, font, run, reference, jp, out):
     report = {"segment": name, "cues": []}
-    diff = np.flatnonzero((outside(run) != outside(reference)).any(axis=(1, 2, 3)))
-    report["outside_band_diff_frames_vs_disabled"] = diff.tolist()
-    a, b = SLIDES[0] + 1, SLIDES[1] + 1
-    diff = np.flatnonzero((outside(run[a:b]) != outside(jp[a:b])).any(axis=(1, 2, 3))) + a - 1
-    report["outside_band_diff_frames_vs_jp"] = diff.tolist()
+    diff = stray(run, reference, cues, font, -1, len(run) - 1)
+    # Before the game blanks the menu, the preview's glyph tiles hide the
+    # picture behind the whole text span. Reported, not failed.
+    over = [f for f in diff if picture(run[f + 1], reference[f + 1])]
+    report["band_over_picture_frames"] = over
+    report["outside_footprint_diff_frames_vs_disabled"] = [f for f in diff if f not in over]
+    report["outside_footprint_diff_frames_vs_jp"] = stray(run, jp, cues, font, *SLIDES)
     report["after_stop_equal"] = bool((run[-1] == reference[-1]).all())
-    ok = not report["outside_band_diff_frames_vs_disabled"]
-    ok &= not report["outside_band_diff_frames_vs_jp"] and report["after_stop_equal"]
+    ok = not report["outside_footprint_diff_frames_vs_disabled"]
+    ok &= not report["outside_footprint_diff_frames_vs_jp"] and report["after_stop_equal"]
     shots = []
     band = [text(frame) for frame in run[1:]]  # band[f] is frame cmd+f
     dark = [not mask.any() for mask in band]
@@ -229,9 +267,9 @@ def check_segment(name, cues, font, run, reference, jp, out):
             Image.fromarray(run[f + 1]).save(path)
             shots.append((f"{name} #{n} {label} f{f}", run[f + 1]))
     # Between cues after the first slide is drawn, the band stays empty.
-    stray = [f for f in range(SLIDES[0], voice.LAST_FRAME) if f not in covered and not dark[f]]
-    report["text_outside_cues"] = stray
-    ok &= not stray
+    loose = [f for f in range(SLIDES[0], voice.LAST_FRAME) if f not in covered and not dark[f]]
+    report["text_outside_cues"] = loose
+    ok &= not loose
     report["pass"] = bool(ok)
     return report, shots
 

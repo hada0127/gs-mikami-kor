@@ -18,6 +18,7 @@ from build import build
 from pack import DESCRIPTORS
 from retro import Emu
 from script import ROOT, SECTORS, START, read_track
+from test_voice import footprint, shows
 
 BAND = (32, 219, 192, 24)
 TOLERANCE = 6  # 100 ms at 59.826 frames/s.
@@ -244,6 +245,7 @@ def run(core, disc, system, out, ep, variant, cues):
     bats = {}
     edges = {}
     hashes = []
+    bands = []
     previous = None
     disabled_modes = set()
     update_at = 0x2E000 + labels["update"] - 0xC000
@@ -262,6 +264,7 @@ def run(core, disc, system, out, ep, variant, cues):
                     disabled_modes.add(mode)
         image = np.asarray(emu.image())
         hashes.append(outside_hash(image))
+        bands.append(image[219:243, 32:224].copy())
         if variant in ("patched", "disabled"):
             for n, segment in enumerate(SEGMENTS[ep]):
                 mode = voice.ORDERS.index(segment)
@@ -297,7 +300,7 @@ def run(core, disc, system, out, ep, variant, cues):
                if variant == "jp" else None)
     emu.close()
     core_copy.unlink()
-    return dict(anchor=anchor, pictures=pictures, bats=bats, hashes=hashes,
+    return dict(anchor=anchor, pictures=pictures, bats=bats, hashes=hashes, bands=bands,
                 edges=edges, events=events,
                 game_writes_bank7f=game_writes, changed_bytes_bank7f=changed,
                 raw_audio=raw_audio, baseline=baseline, log=str(log))
@@ -394,7 +397,7 @@ def main():
             for name in ("patched", "disabled", "jp")
         }
         expected_reads = (
-            ((4861, 1), (12818, 3)),
+            ((9513, 2), (12818, 3)),
             ((2743, 2), (5459, 1), (6033, 2)),
             ((3524, 2),),
         )[ep]
@@ -421,6 +424,17 @@ def main():
             outside = [] if a is None or d is None else [
                 r for r in range(min(pb-a, db-d))
                 if patched["hashes"][a+r] != disabled["hashes"][d+r]]
+            # Inside the band only the text and outline of a cue that may be
+            # on screen (start .. end + TOLERANCE) may differ from the
+            # subtitle-off run.
+            prints = [(start, end, np.logical_or(*footprint(voice.bitmap(lines, font))))
+                      for start, end, lines in cues[segment]]
+            stray = [] if a is None or d is None else [
+                r for r in range(min(pb-a, db-d))
+                if ((patched["bands"][a+r] != disabled["bands"][d+r]).any(axis=2)
+                    & ~np.logical_or.reduce([np.zeros((24, 192), bool)] + [
+                        mask for start, end, mask in prints
+                        if start <= r <= end + TOLERANCE])).any()]
             cue_reports = []
             for j, (start, end, lines) in enumerate(cues[segment], 1):
                 want = voice.bitmap(lines, font)
@@ -431,9 +445,8 @@ def main():
                     if frame is None:
                         checks[label] = False
                         continue
-                    mask = (frame[219:243, 32:224].min(axis=2) >= 200)
                     if label in ("s", "e-1"):
-                        checks[label] = bool((mask == want).all())
+                        checks[label] = shows(frame[219:243, 32:224], want)
                     else:
                         checks[label] = bool(np.array_equal(
                             patched["bats"][key], disabled["bats"].get(key)))
@@ -442,7 +455,7 @@ def main():
                     shots.append((f"{segment} {j} {label}", frame))
                 start_delay = next((delay for delay in range(TOLERANCE+1)
                                     if (entry := patched["edges"].get((segment, j, "s", delay))) is not None
-                                    and np.array_equal(entry[0].min(axis=2) >= 200, want)), None)
+                                    and shows(entry[0], want)), None)
                 end_delay = next((delay for delay in range(TOLERANCE+1)
                                   if np.array_equal(
                                       patched["edges"].get((segment, j, "e", delay), (None, None))[1],
@@ -461,6 +474,8 @@ def main():
                           adpcm_sample_hash=ph, adpcm_raw_sha256=raw_hashes[0],
                           stream_reads_equal=stream_ok, stream_reads=streams[0],
                           outside_band_diff_frames=outside[:20], outside_band_diff_count=len(outside),
+                          outside_footprint_diff_frames=stray[:20],
+                          outside_footprint_diff_count=len(stray),
                           cues=cue_reports,
                           game_writes_bank7f=clean["game_writes_bank7f"],
                           changed_bytes_bank7f=clean["changed_bytes_bank7f"],
@@ -468,13 +483,15 @@ def main():
                           runtime_anchor_frame=a, anchor_offset_frames=offset,
                           max_total_error_frames=max((t for t in totals if t is not None),
                                                      default=None))
-            result["pass"] = audio_ok and raw_ok and stream_ok and not outside and timing_ok and all(
+            result["pass"] = (audio_ok and raw_ok and stream_ok and not outside and not stray
+                              and timing_ok) and all(
                 c["s-1"] and c["e-1"] for c in cue_reports)
             passed &= result["pass"]
             report[segment] = result
             print(segment, "PASS" if result["pass"] else "FAIL", "AD START", pa,
                   "anchor", a, "offset", offset, "max total error",
                   result["max_total_error_frames"], "outside", len(outside),
+                  "outside footprint", len(stray),
                   "audio", audio_ok, flush=True)
     contact_sheet(shots, args.out / "contact-sheet.png")
     resumed = save_load_order(args.core, patched_cue, args.system, args.out)
